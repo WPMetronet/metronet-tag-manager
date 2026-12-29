@@ -127,7 +127,7 @@ registerFormatType( 'mtm/link', {
                         target: 'none' == this.state.target ? '' : this.state.target,
                         data_param: this.state.dlparameter,
                         data_value: this.state.dlvalue,
-                        onclick: `dataLayer.push({'${this.state.dlparameter}':'${this.state.dlvalue}'})`
+                        onclick: 'dataLayer.push(' + JSON.stringify( (function( key, value ) { var payload = {}; payload[ key ] = value; return payload; }( this.state.dlparameter, this.state.dlvalue )) ) + ')'
                     }
                 }
             ) );
@@ -206,7 +206,7 @@ registerFormatType( 'mtm/link', {
                             target: 'none' == target ? '' : target,
                             data_value: dlvalue,
                             data_param: dlparameter,
-                            onclick: `dataLayer.push({'${dlparameter}':'${dlvalue}'})`
+                            onclick: 'dataLayer.push(' + JSON.stringify( (function( key, value ) { var payload = {}; payload[ key ] = value; return payload; }( dlparameter, dlvalue )) ) + ')'
                         }
                     }
                 ) );
@@ -384,13 +384,8 @@ registerBlockType( 'metronettagmanager/datalayer-push', {
             </Fragment>
         );
     },
-    save: function( props ) {
-        const { attributes } = props;
-        const onclick = `dataLayer.push({'event':'${attributes.eventName}','${attributes.eventKey}':'${attributes.eventValue}'})`;
-        return (
-            <button className="mtm-datalayer-push" onclick={ onclick }>
-                { attributes.buttonText }
-            </button>
-        );
+    save: function() {
+        // Dynamic block: PHP render_callback prints the frontend button.
+        return null;
     },
 } );

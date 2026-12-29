@@ -15,6 +15,6 @@ mix.js('resources/js/main.js', 'src/js/gutenberg')
 
 mix.sass('resources/css/gutenberg.scss', 'src/css');
 
-if (mix.inProduction()) {
-   mix.version();
-}
+// mix.version() is skipped: Mix writes manifest keys with a leading slash while
+// publicPath is empty, so versioning looks for files at the filesystem root.
+// The plugin enqueues the built files by path and cache-busts with filemtime().
