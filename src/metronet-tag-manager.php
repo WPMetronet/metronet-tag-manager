@@ -796,22 +796,7 @@ class Metronet_Tag_Manager {
 			}
 		}
 
-		//Show the body error message (dismissable).
-		$user_id = get_current_user_id();
-		if ( $user_id && ! get_user_meta( $user_id, 'gtm_body_notice', true ) ) {
-
-			$response = json_decode( $this->get_message(), true );
-			$messages = ( is_array( $response ) && isset( $response['messages'] ) && is_array( $response['messages'] ) ) ? $response['messages'] : array();
-
-			foreach ( $messages as $message ) {
-				if ( ! is_string( $message ) || '' === $message ) {
-					continue;
-				}
-				echo '<div class="updated"><p>';
-				echo wp_kses_post( $message );
-				echo '</p></div>';
-			}
-		}
+		$this->render_course_callout();
 		?>
 		<table class="form-table">
 			<tr valign="top">
@@ -904,35 +889,27 @@ class Metronet_Tag_Manager {
 	} //end settings_page
 
 	/**
-	 * Fetch the remote admin notice, with a short timeout and a cache.
+	 * Deprecated. The remote dashboard message was removed in 1.6.1.
 	 *
-	 * @return string JSON body.
+	 * @deprecated 1.6.1
+	 * @return string Empty JSON payload.
 	 */
 	public function get_message() {
-		$cache_key = 'metronet_tag_manager_admin_notice';
-		$cached    = get_site_transient( $cache_key );
-		if ( is_string( $cached ) && '' !== $cached ) {
-			return $cached;
-		}
+		_deprecated_function( __METHOD__, '1.6.1' );
+		return '{"messages":[]}';
+	}
 
-		$response = wp_remote_get(
-			'https://message.wpmetronet.com/data/pBk6gEfJop38QUCP.json',
-			array(
-				'timeout' => 5,
-			)
-		);
-		if ( is_wp_error( $response ) ) {
-			$empty = '{"messages":[]}';
-			set_site_transient( $cache_key, $empty, 5 * MINUTE_IN_SECONDS );
-			return $empty;
-		}
-
-		$body = wp_remote_retrieve_body( $response );
-		if ( ! is_string( $body ) || '' === $body ) {
-			$body = '{"messages":[]}';
-		}
-		set_site_transient( $cache_key, $body, HOUR_IN_SECONDS );
-		return $body;
+	/**
+	 * Print the course callout on the plugin settings screen only.
+	 */
+	private function render_course_callout() {
+		?>
+		<div class="mtm-course-callout" style="max-width:720px;margin:12px 0 20px;padding:12px 16px;border:1px solid #c3c4c7;border-left:4px solid #2271b1;background:#fff;">
+			<p style="margin:0 0 6px;"><strong><?php esc_html_e( 'GA4 and Tag Manager Crash Course with AI', 'metronet-tag-manager' ); ?></strong></p>
+			<p style="margin:0 0 8px;"><?php esc_html_e( 'This course covers setting up GA4 and Google Tag Manager, and using AI tools safely to inspect tracking and reports.', 'metronet-tag-manager' ); ?></p>
+			<p style="margin:0;"><a href="<?php echo esc_url( 'https://wpmetronet.com/course/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View the course', 'metronet-tag-manager' ); ?></a></p>
+		</div>
+		<?php
 	}
 
 	/**

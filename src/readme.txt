@@ -27,7 +27,7 @@ This plugin lets you:
 * Load GTM on the WordPress login page.
 * Manage tags across a WordPress Multisite network from the network admin.
 
-Metronet Tag Manager is developed and maintained by [WP Metronet](https://wpmetronet.com/) and [Ruskin Consulting](https://ruskinconsulting.com/).
+Metronet Tag Manager is owned by [Ruskin Consulting](https://ruskinconsulting.com) and updated and maintained by [Leon Hitchens](https://leonhitchens.com). The MetroNet website is [https://wpmetronet.com](https://wpmetronet.com).
 
 = Block editor =
 
@@ -101,10 +101,11 @@ Yes. When the plugin is network activated, its settings are managed from the net
 * Kept the GTM noscript snippet after WordPress 7 kses started stripping noscript tags.
 * Raised Requires at least to WordPress 5.0 because the plugin uses the block editor and REST API.
 * Fixed a PHP warning on search and archive pages when no post object is set.
-* Escaped and cached the remote admin notice, and used a 5 second timeout.
+* Removed the remote dashboard message. The plugin no longer fetches or displays notices from message.wpmetronet.com. get_message() remains as a deprecated no-op.
+* Added a course callout on the plugin settings page for the GA4 and Tag Manager Crash Course with AI.
 * Added a capability and nonce check to the TinyMCE popup AJAX handler.
 * Replaced deprecated seems_utf8() with wp_is_valid_utf8() when that function exists.
-* Added direct-access guards, moved the import form out of the settings form, and removed gtm_body_notice user meta on uninstall.
+* Added direct-access guards, moved the import form out of the settings form, and removed leftover gtm_body_notice user meta and the old notice transient on uninstall.
 
 = 1.6.0 =
 * Released 2026-04-24

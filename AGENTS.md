@@ -19,7 +19,7 @@ Metronet Tag Manager is a WordPress plugin that prints the Google Tag Manager sn
 | `src/gutenberg/class-gutenberg.php` | Block editor support: `mtm/link` format, `metronettagmanager/datalayer-push` block, REST routes under `metronet-tag-manager/v1` |
 | `src/tinyMCE/` | Classic editor button and its popup |
 | `src/js/mtm-settings.js` | Add and remove rows on the settings screen and meta box |
-| `src/uninstall.php` | Removes the plugin option, `_gtm_vars` post meta, `gtm_body_notice` user meta, and the admin notice transient |
+| `src/uninstall.php` | Removes the plugin option, `_gtm_vars` post meta, leftover `gtm_body_notice` user meta, and the old notice transient |
 | `resources/js/main.js`, `resources/css/gutenberg.scss` | Block editor source |
 | `src/js/gutenberg/main.js`, `src/css/gutenberg.css` | Built block editor assets |
 | `src/readme.txt` | WordPress.org readme |
@@ -29,8 +29,7 @@ Metronet Tag Manager is a WordPress plugin that prints the Google Tag Manager sn
 
 * Option `metronet_tag_manager` (site option on network-activated Multisite) holds all settings, including the GTM snippets in `code` and `code_head`.
 * Post meta `_gtm_vars` holds per-post dataLayer variables as an array of `name` and `value` pairs.
-* User meta `gtm_body_notice` is read on the settings screen.
-* Site transient `metronet_tag_manager_admin_notice` caches the remote admin notice.
+* User meta `gtm_body_notice` and transient `metronet_tag_manager_admin_notice` are leftovers from the removed remote dashboard message. Uninstall deletes them.
 
 ## Build
 
@@ -73,7 +72,7 @@ There is no automated test suite yet. Adding PHPUnit with the WordPress test lib
 * The GTM snippet fields allow `script`, `noscript`, `iframe`, and `style` through `wp_kses()`. Run imported settings through the same sanitizing as the settings form.
 * Guard every PHP file against direct access with `defined( 'ABSPATH' ) || exit;`.
 * Use `$wpdb->prepare()` for any SQL.
-* Do not add remote calls to the front end. Cache any admin notice fetched from a remote server, and escape it with `wp_kses_post()`.
+* Do not add remote calls to the front end. Do not restore the removed remote dashboard message.
 * Do not commit secrets, SVN credentials, or tokens.
 
 ## Release steps

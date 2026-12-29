@@ -3,9 +3,13 @@
 Metronet Tag Manager is a WordPress plugin that adds Google Tag Manager (GTM) to a site and lets you send dataLayer variables to GTM for each post, page, or archive.
 
 * WordPress.org: https://wordpress.org/plugins/metronet-tag-manager/
-* Website: https://wpmetronet.com/
+* MetroNet website: [https://wpmetronet.com](https://wpmetronet.com)
+* Owner: [Ruskin Consulting](https://ruskinconsulting.com)
+* Maintainer: [Leon Hitchens](https://leonhitchens.com)
 * Source: https://github.com/WPMetronet/metronet-tag-manager
 * Current release: 1.6.1
+
+Metronet Tag Manager is owned by Ruskin Consulting and updated and maintained by Leon Hitchens.
 
 ## Features
 
