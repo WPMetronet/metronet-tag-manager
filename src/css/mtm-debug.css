@@ -1,0 +1,38 @@
+#mtm-debug-panel {
+	position: fixed;
+	right: 12px;
+	bottom: 12px;
+	z-index: 99999;
+	width: 360px;
+	max-height: 50vh;
+	overflow: auto;
+	background: #1d2327;
+	color: #f0f0f1;
+	border: 1px solid #3c434a;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+	font: 12px/1.4 Menlo, Consolas, monospace;
+}
+#mtm-debug-panel .mtm-debug-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 8px 10px;
+	background: #2c3338;
+}
+#mtm-debug-panel button {
+	background: #2271b1;
+	color: #fff;
+	border: 0;
+	padding: 2px 8px;
+	cursor: pointer;
+}
+#mtm-debug-panel pre {
+	margin: 0;
+	padding: 8px 10px;
+	border-top: 1px solid #3c434a;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+#mtm-debug-panel.is-collapsed #mtm-debug-body {
+	display: none;
+}

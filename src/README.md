@@ -4,7 +4,7 @@ Integrate Google Tag Manager into your website. Use dataLayer variables on a per
 
 Metronet Tag Manager is owned by [Ruskin Consulting](https://ruskinconsulting.com) and updated and maintained by [Leon Hitchens](https://leonhitchens.com). The MetroNet website is [https://wpmetronet.com](https://wpmetronet.com).
 
-See `readme.txt` for installation, FAQ, and the changelog.
+See `readme.txt` for installation, FAQ, external services, and the changelog.
 
 ## Filtering variables
 

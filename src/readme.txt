@@ -4,11 +4,11 @@ Tags: google tag manager, gtm, datalayer, analytics, consent mode
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.1
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Add Google Tag Manager to WordPress and set dataLayer variables for each post, page, or archive.
+Add Google Tag Manager to WordPress, send dataLayer events, and check tracking from the admin.
 
 == Description ==
 
@@ -16,22 +16,28 @@ Metronet Tag Manager adds your Google Tag Manager (GTM) container to a WordPress
 
 This plugin lets you:
 
-* Paste the GTM head and body snippets once, in Settings.
+* Enter a GTM Container ID, or keep pasting custom head and body snippets.
+* Load GTM from your own server-side tagging domain.
 * Add as many dataLayer variables as you need, for the whole site or for one post or page.
 * Start with built-in placeholders: %post_title%, %author_name%, %wordcount%, %logged_in%, %page_id%, %post_date%, %post_type%, %category%, %tags%, %post_id%, %permalink%, and %language%.
 * Set separate dataLayer variables for archives, the home page, and other views that are not posts or pages.
 * Add a dataLayer event to a link with the GTM button in the classic editor, and set a custom ID or class on that link.
-* Set Google Consent Mode v2 defaults before the GTM snippet loads.
-* Export and import plugin settings as a JSON file.
-* Skip GTM for logged-in users or for mobile devices.
-* Load GTM on the WordPress login page.
+* Turn on automatic events for Contact Form 7, WPForms, Gravity Forms, outbound links, file downloads, phone links, and email links. Form field values are not sent.
+* Send WooCommerce GA4 ecommerce events for classic and block cart and checkout pages.
+* Download a GTM container JSON file that matches the events you enabled.
+* Set Google Consent Mode v2 defaults, wait_for_update, and optional region defaults.
+* Skip GTM for logged-in users, selected roles, mobile devices, staging sites, or a single post.
+* Export and import plugin settings as a JSON file. API keys are not included.
+* Run a local tracking health check in settings and in WordPress Site Health.
+* Use an optional AI assistant with your own OpenAI, Anthropic, or Gemini API key.
+* Let MCP clients read tracking setup through the WordPress Abilities API. Secrets and personal data are not returned.
 * Manage tags across a WordPress Multisite network from the network admin.
 
 Metronet Tag Manager is owned by [Ruskin Consulting](https://ruskinconsulting.com) and updated and maintained by [Leon Hitchens](https://leonhitchens.com). The MetroNet website is [https://wpmetronet.com](https://wpmetronet.com).
 
 = Block editor =
 
-The plugin adds a link format to the block editor so you can attach a dataLayer event, ID, or class to a link. Version 1.6.1 loads the rebuilt editor script, so the DataLayer Push Button block appears in the inserter.
+The plugin adds a link format to the block editor so you can attach a dataLayer event, ID, or class to a link. The DataLayer Push Button block appears in the inserter.
 
 = Theme note =
 
@@ -55,7 +61,7 @@ See the [filtering section on GitHub](https://github.com/WPMetronet/metronet-tag
 1. Install the plugin from Plugins, Add New, or upload the metronet-tag-manager folder to /wp-content/plugins/.
 2. Activate the plugin.
 3. Go to Settings, Metronet Tag Manager (Network Admin, Settings on Multisite).
-4. Paste your GTM head snippet and body snippet, then save.
+4. Enter your Container ID or paste your GTM head snippet and body snippet, then save.
 5. If your theme does not call `wp_body_open()`, add it right after the `<body>` tag.
 
 == Frequently Asked Questions ==
@@ -74,11 +80,51 @@ Yes. Use a placeholder such as %post_title%, or add your own with a filter. See 
 
 = Does the plugin support Consent Mode? =
 
-Yes. Turn on Consent Mode v2 in the settings and choose the default state for each consent type. The defaults print before the GTM snippet. A consent banner or CMP still needs to send the consent update when a visitor makes a choice.
+Yes. Turn on Consent Mode v2 in the settings and choose the default state for each consent type. The defaults print before the GTM snippet. A consent banner or CMP still needs to send the consent update when a visitor makes a choice. These settings do not by themselves make a site legally compliant.
 
 = Does the plugin work on Multisite? =
 
 Yes. When the plugin is network activated, its settings are managed from the network admin.
+
+= Does the plugin connect to Google Analytics with OAuth? =
+
+No. Version 2.0 does not add Google sign-in or GA4 reports inside WordPress. You can still send events to GTM and download a container file to import in Google Tag Manager.
+
+== External Services ==
+
+This plugin can connect to third-party services only when an administrator turns those features on.
+
+= OpenAI =
+
+When the AI assistant is enabled, the provider is set to OpenAI, and the administrator allows sharing the site scan, the plugin sends the scan and the administrator's tracking request to the OpenAI API. The scan includes plugin file names, detected form and store plugins, post and page counts, the theme name, and the site host. It does not include form field values or visitor data. The administrator's OpenAI API key is sent with the request.
+
+This happens only after the administrator saves an API key and asks for event suggestions.
+
+* Service: https://openai.com/
+* Terms: https://openai.com/policies/terms-of-use/
+* Privacy: https://openai.com/policies/privacy-policy/
+
+= Anthropic =
+
+When the AI assistant is enabled, the provider is set to Anthropic, and the administrator allows sharing the site scan, the plugin sends the same scan and request to the Anthropic API, with the administrator's API key.
+
+* Service: https://www.anthropic.com/
+* Terms: https://www.anthropic.com/legal/commercial-terms
+* Privacy: https://www.anthropic.com/legal/privacy
+
+= Google Gemini =
+
+When the AI assistant is enabled, the provider is set to Google Gemini, and the administrator allows sharing the site scan, the plugin sends the same scan and request to the Gemini API, with the administrator's API key.
+
+* Service: https://ai.google.dev/
+* Terms: https://ai.google.dev/gemini-api/terms
+* Privacy: https://policies.google.com/privacy
+
+= WordPress AI Client =
+
+If the administrator selects the WordPress AI Client, the plugin uses the provider already configured in WordPress. That provider's terms apply.
+
+The plugin does not send data to these AI services unless the assistant is enabled and the administrator runs a suggestion.
 
 == Screenshots ==
 
@@ -88,6 +134,23 @@ Yes. When the plugin is network activated, its settings are managed from the net
 4. Google Tag Manager snippet inside the plugin
 
 == Changelog ==
+
+= 2.0.0 =
+* Released 2026-12-29
+* Added an optional Container ID field that prints the standard GTM snippets when custom snippets are empty.
+* Added an optional server-side GTM domain field with HTTPS hostname checks.
+* Added filterable CSP nonce support for inline scripts.
+* Added role exclusions, staging and local skip, a per-post GTM off switch, and an optional gtm.blocklist setting.
+* Added Consent Mode wait_for_update, region defaults, and a WP Consent API update bridge that stays off when Complianz or CookieYes already send Consent Mode updates.
+* Removed wording that promised legal compliance from Consent Mode settings.
+* Added opt-in form and click events for Contact Form 7, WPForms, Gravity Forms, outbound links, downloads, phone links, and email links.
+* Added WooCommerce GA4 ecommerce events for classic and block carts, with purchase deduplication on the order.
+* Added a downloadable GTM container JSON file for enabled events.
+* Added a Health Check tab, WordPress Site Health tests, and an admin-only dataLayer debug panel.
+* Added an optional AI assistant that uses the site owner's API key to scan the site and suggest events.
+* Added read-only WordPress Abilities for tracking setup, enabled events, and the health check.
+* Rebuilt the settings screen as tabs: General, Events and DataLayer, WooCommerce, Consent Mode, AI Assistant, Health Check, and Import/Export.
+* Kept the GA4 and Tag Manager Crash Course with AI card on the plugin settings page.
 
 = 1.6.1 =
 * Released 2026-12-29
@@ -125,61 +188,13 @@ Yes. When the plugin is network activated, its settings are managed from the net
 * Released 2023-06-24
 * Adding ability to update header message remotely.
 
-= 1.5.4 =
-* Released 2019-07-16
-* Adding GTM dataLayer on search pages.
-
-= 1.5.3 =
-* Released 2019-07-16
-* Added Beaver Builder compatibility.
-
-= 1.5.2 =
-* Released 2019-05-24
-* Updating documentation.
-* Adding option to hide GTM data layer settings on posts/pages.
-
-= 1.5.1 =
-* Released 2019-05-21
-* Added support for WordPress 5.2's wp_body_open tag.
-
-= 1.5.0 =
-* Released 2018-11-24
-* Added Gutenberg inline option for setting a dataLayer variable
-
-= 1.3.0 =
-* Released 2018-07-25
-* Fixed a bug when saving and outputting Google Tag Manager snippets where an ampersand HTML entity was added to the output.
-
-= 1.2.9 =
-* Released 2018-04-24
-* Fixed serious security issue. Please Update.
-
-= 1.2.7 =
-* Released 2017-11-15
-* Fixing issues in the admin where HTML elements were escaped accidentally.
-
-= 1.2.3 =
-* Updated 2017-08-10
-* Adding style element support
-
-= 1.2.1 =
-* Updated 2017-05-02
-* Code cleanup and remediation by 10up
-
-= 1.2.0 =
-* Updated 2016-11-08
-* Able to adhere to the new tag recommendations of inserting tag markup in the header and also after the body tag
-
-= 1.1.0 =
-* Updated 2016-04-08
-* Improved sanitization for custom values
-* Added support for CloudFlare arguments in GTM code
-* Prevent non-filtered custom value from being outputted in the dataLayer
-
 = 1.0 =
 * Initial release.
 
 == Upgrade Notice ==
+
+= 2.0.0 =
+Adds Container ID setup, automatic events, WooCommerce ecommerce events, a downloadable GTM container, health checks, and an optional AI assistant. Existing snippets and dataLayer variables keep working.
 
 = 1.6.1 =
 Security and bug-fix release. Fixes dataLayer script escaping, the PHP 8 REST error, and block editor loading. Recommended for all users.
