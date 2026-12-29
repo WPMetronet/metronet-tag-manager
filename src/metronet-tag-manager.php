@@ -1,20 +1,27 @@
 <?php
-/*
-Plugin Name: Metronet Tag Manager
-Plugin URI: https://wordpress.org/plugins/metronet-tag-manager/
-Description: Add Google Tag Manager tracking and declare Data Layer variables
-Author: Ronald Huereca
-Version: 1.6.0
-Requires at least: 4.2
-Tested up to: 7.0
-Author URI: https://mediaron.com
-Text Domain: metronet-tag-manager
-Domain Path: /languages
-Contributors: ronalfy,pereirinha
-Credits: Ronald Huereca, Marco Pereirinha
-*/
+/**
+ * Plugin Name: Metronet Tag Manager
+ * Plugin URI: https://wordpress.org/plugins/metronet-tag-manager/
+ * Description: Add Google Tag Manager tracking and declare Data Layer variables
+ * Author: Ronald Huereca
+ * Version: 1.6.1
+ * Requires at least: 5.0
+ * Tested up to: 7.2
+ * Requires PHP: 7.4
+ * License: GPLv2 or later
+ * License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ * Author URI: https://mediaron.com
+ * Text Domain: metronet-tag-manager
+ * Domain Path: /languages
+ * Contributors: ronalfy,pereirinha
+ * Credits: Ronald Huereca, Marco Pereirinha
+ *
+ * @package Metronet_Tag_Manager
+ */
 
-define('METRONET_TAG_MANAGER_VERISON', '1.6.0');
+defined( 'ABSPATH' ) || exit;
+
+define( 'METRONET_TAG_MANAGER_VERISON', '1.6.1' );
 
 class Metronet_Tag_Manager {
 	private static $instance = null;
@@ -77,9 +84,15 @@ class Metronet_Tag_Manager {
 		return $links;
 	} //end add_settings_link_multisite
 
-	//Output the TinyMCE Popup
+	/**
+	 * Output the TinyMCE popup.
+	 */
 	public function ajax_tinymce_popup() {
-		include rtrim( plugin_dir_path(__FILE__), '/' ) . '/tinyMCE/addparams.php';
+		if ( ! current_user_can( 'edit_posts' ) && ! current_user_can( 'edit_pages' ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'metronet-tag-manager' ), 403 );
+		}
+		check_ajax_referer( 'mtm_addparams' );
+		include rtrim( plugin_dir_path( __FILE__ ), '/' ) . '/tinyMCE/addparams.php';
 		exit;
 	} //end ajax_tiny_mce
 
@@ -94,7 +107,7 @@ class Metronet_Tag_Manager {
 	} //end filter_author_name
 	public function filter_wordcount( $total_match, $match, $post_id ) {
 		$post_content = get_post_field( 'post_content', $post_id );
-		return str_word_count( strip_tags( $post_content ) );
+		return str_word_count( wp_strip_all_tags( $post_content ) );
 	} //end filter_wordcount
 	public function filter_logged_in( $total_match, $match, $post_id ) {
 		if ( is_user_logged_in() )
@@ -349,9 +362,21 @@ class Metronet_Tag_Manager {
 				add_filter('mce_buttons', array( $this, 'tinymce_register_metro_gtm_button' ) );
 
 				add_action( 'wp_ajax_mtm_addparams', array( $this, 'ajax_tinymce_popup' ) );
+				add_action( 'admin_print_footer_scripts', array( $this, 'print_tinymce_nonce' ) );
 			}
 		}
 	} //end init
+
+	/**
+	 * Print the TinyMCE popup nonce for the classic editor button.
+	 */
+	public function print_tinymce_nonce() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ! in_array( $screen->base, array( 'post', 'page' ), true ) ) {
+			return;
+		}
+		echo '<script>window.mtmTinyMCE = ' . wp_json_encode( array( 'nonce' => wp_create_nonce( 'mtm_addparams' ) ) ) . ';</script>' . "\n";
+	}
 
 	public function tinymce_options( $options ) {
 		if ( ! isset( $options['extended_valid_elements'] ) )
@@ -394,22 +419,16 @@ class Metronet_Tag_Manager {
 		if ( wp_is_post_revision( $post_id ) ) return;
 
 		//Verify da nonce
-		if ( !isset( $_POST[ 'mtm_save_post' ] ) ) return;
-		if ( !wp_verify_nonce( $_POST[ 'mtm_save_post' ], plugin_basename( __FILE__ ) ) ) return;
-
+		if ( ! isset( $_POST['mtm_save_post'] ) ) {
+			return;
+		}
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mtm_save_post'] ) ), plugin_basename( __FILE__ ) ) ) {
+			return;
+		}
 
 		//Save the variables
-		$variable_array = array();
-		if ( isset( $_POST[ 'tag_manager' ] ) && !empty( $_POST[ 'tag_manager' ] ) ) {
-			foreach( $_POST[ 'tag_manager' ] as $variable ) {
-				$name = $this->sanitize_variable_name( $variable[ 'name' ] );
-				$value = $this->sanitize_value( $variable[ 'value' ] );
-				$variable_array[] = array(
-					'name' => $name,
-					'value' => $value
-				);
-			}
-		}
+		$posted_vars    = isset( $_POST['tag_manager'] ) ? wp_unslash( $_POST['tag_manager'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$variable_array = $this->sanitize_variable_list( $posted_vars );
 		update_post_meta( $post_id, '_gtm_vars', $variable_array );
 	} //end meta_box_save
 
@@ -419,8 +438,8 @@ class Metronet_Tag_Manager {
 		wp_nonce_field( plugin_basename( __FILE__ ), 'mtm_save_post' );
 
 		//Output Datalayer variables
-		$post_id = $post->ID;
-		$gtm_vars = get_post_meta( $post_id, '_gtm_vars', true );
+		$post_id  = ( $post instanceof WP_Post ) ? (int) $post->ID : 0;
+		$gtm_vars = $post_id ? get_post_meta( $post_id, '_gtm_vars', true ) : array();
 		$this->output_variables_to_edit( $gtm_vars, 'tag_manager' );
 	} //end meta_box_settings
 
@@ -433,7 +452,9 @@ class Metronet_Tag_Manager {
 			return;
 		}
 
-		// Google Consent Mode v2 — output before GTM snippet
+		$json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+
+		// Google Consent Mode v2: output before GTM snippet
 		if ( 'on' === $this->admin_options['consent_mode'] ) {
 			$consent_keys = array(
 				'analytics_storage', 'ad_storage', 'ad_user_data', 'ad_personalization',
@@ -442,59 +463,64 @@ class Metronet_Tag_Manager {
 			$consent_states = array();
 			foreach ( $consent_keys as $key ) {
 				$opt_key = 'consent_' . $key;
-				$consent_states[ $key ] = isset( $this->admin_options[ $opt_key ] ) ? $this->admin_options[ $opt_key ] : 'denied';
+				$raw     = isset( $this->admin_options[ $opt_key ] ) ? $this->admin_options[ $opt_key ] : 'denied';
+				$consent_states[ $key ] = $this->sanitize_consent_value( $raw );
 			}
 			echo "<script>\n";
 			echo "window.dataLayer = window.dataLayer || [];\n";
 			echo "function gtag(){dataLayer.push(arguments);}\n";
-			echo 'gtag(\'consent\', \'default\', ' . wp_json_encode( $consent_states ) . ");\n";
+			echo 'gtag(\'consent\', \'default\', ' . wp_json_encode( $consent_states, $json_flags ) . ");\n";
 			echo "</script>\n";
 		}
 
 		//Output DataLayer Variables
 		$data_layer_array = array();
-		if ( !is_single() && !is_page() && ! is_search() ) {
+		$post_id          = get_queried_object_id();
+		if ( ! is_single() && ! is_page() && ! is_search() ) {
 			//Output datalayer variables if not on a single or post page
-			$gtm_vars = $this->admin_options[ 'external_variables' ];
-			foreach( $gtm_vars as $index => $vars ) {
-				$data_layer_array[ $vars[ 'name' ] ] = esc_js( $vars[ 'value' ] );
+			$gtm_vars = $this->admin_options['external_variables'];
+			if ( is_array( $gtm_vars ) ) {
+				foreach ( $gtm_vars as $vars ) {
+					if ( isset( $vars['name'] ) ) {
+						$data_layer_array[ $vars['name'] ] = isset( $vars['value'] ) ? $vars['value'] : '';
+					}
+				}
 			}
 		} else {
 
-			//Output DataLayer variables only if on a single post or page
-			global $post;
-			$post_id = $post->ID;
-
 			//Retrieve global options and store to array
-			$gtm_vars = $this->admin_options[ 'variables' ];
-			foreach( $gtm_vars as $index => $vars ) {
-				$data_layer_array[ $vars[ 'name' ] ] = esc_js( $vars[ 'value' ] );
+			$gtm_vars = $this->admin_options['variables'];
+			if ( is_array( $gtm_vars ) ) {
+				foreach ( $gtm_vars as $vars ) {
+					if ( isset( $vars['name'] ) ) {
+						$data_layer_array[ $vars['name'] ] = isset( $vars['value'] ) ? $vars['value'] : '';
+					}
+				}
 			}
-			if ( 'on' === $this->admin_options['is_post_enabled'] ) {
+			if ( 'on' === $this->admin_options['is_post_enabled'] && $post_id ) {
 
 				//Retrieve per-post options and store to same array, overwriting the global options
 				$post_gtm_vars = get_post_meta( $post_id, '_gtm_vars', true );
 				if ( is_array( $post_gtm_vars ) ) {
-					foreach( $post_gtm_vars as $index => $vars ) {
-						$data_layer_array[ $vars[ 'name' ] ] = esc_js( $vars[ 'value' ] );
+					foreach ( $post_gtm_vars as $vars ) {
+						if ( isset( $vars['name'] ) ) {
+							$data_layer_array[ $vars['name'] ] = isset( $vars['value'] ) ? $vars['value'] : '';
+						}
 					}
 				}
 			}
 		}
 		//Now output dataLayer variables
-		$post_id = get_queried_object_id();
-		foreach( $data_layer_array as &$value ) {
-			if ( preg_match( '/^%([^%]*)%/', $value, $matches ) ) {
+		foreach ( $data_layer_array as &$value ) {
+			if ( is_string( $value ) && preg_match( '/^%([^%]*)%/', $value, $matches ) ) {
 				/**
 				 * Retrieves a variable like %post_title% and does apply_filters( 'gtm_post_title', '%post_title%', 'post_title', post_id );
 				 *
-				 * Description.
-				 *
 				 * @since 1.0.0
 				 *
-				 * @param string  $matches[0] %variable_name%
-				 * @param string  $matches[1] variable_name
-				 * @param int     $post_id    Object ID
+				 * @param string $matches[0] %variable_name%
+				 * @param string $matches[1] variable_name
+				 * @param int    $post_id    Object ID
 				 */
 				$value = apply_filters( 'gtm_' . $matches[1], $matches[0], $matches[1], $post_id );
 				//Prevent %item% from outputting in the dataLayer
@@ -503,33 +529,14 @@ class Metronet_Tag_Manager {
 				}
 			}
 		}
+		unset( $value );
 		echo "\n" . '<script>' . "\n";
-		echo sprintf( 'dataLayer = [%s];', wp_json_encode( $data_layer_array ) ) . "\n";
+		echo 'window.dataLayer = window.dataLayer || [];' . "\n";
+		echo sprintf( 'dataLayer = [%s];', wp_json_encode( $data_layer_array, $json_flags ) ) . "\n";
 		echo '</script>' . "\n";
 
-		//Output GTM Code
-		$gtm_code = stripslashes( $this->admin_options[ 'code_head' ] );
-		add_filter( 'safe_style_css', array( $this, 'safe_css' ) );
-		$allowed_tags = array(
-			'iframe'   => array(
-				'src'    => true,
-				'style'  => true,
-				'width'  => true,
-				'height' => true,
-			),
-			'noscript' => array(
-			),
-			'script'   => array(
-				'data-cfasync' => true
-			),
-			'style' => array(
-
-			)
-		);
-		$gtm_code = wp_kses( $gtm_code, $allowed_tags );
-		$gtm_code = str_replace( '&amp;', '&', $gtm_code );
-		remove_filter( 'safe_style_css', array( $this, 'safe_css' ) );
-		echo $gtm_code;
+		$gtm_code = $this->sanitize_gtm_code( wp_unslash( $this->admin_options['code_head'] ) );
+		echo $gtm_code; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized with sanitize_gtm_code().
 
 	} //end output_tag_manager
 
@@ -547,29 +554,8 @@ class Metronet_Tag_Manager {
 		if ( did_action( 'body_open' ) === 1 && did_action( 'wp_footer' ) === 1 ) return;
 
 
-		//Output GTM Code
-		$gtm_code = stripslashes( $this->admin_options[ 'code' ] );
-		add_filter( 'safe_style_css', array( $this, 'safe_css' ) );
-		$allowed_tags = array(
-			'iframe'   => array(
-				'src'    => true,
-				'style'  => true,
-				'width'  => true,
-				'height' => true,
-			),
-			'noscript' => array(
-			),
-			'script'   => array(
-				'data-cfasync' => true
-			),
-			'style' => array(
-
-			)
-		);
-		$gtm_code = wp_kses( $gtm_code, $allowed_tags );
-		$gtm_code = str_replace( '&amp;', '&', $gtm_code );
-		remove_filter( 'safe_style_css', array( $this, 'safe_css' ) );
-		echo $gtm_code;
+		$gtm_code = $this->sanitize_gtm_code( wp_unslash( $this->admin_options['code'] ) );
+		echo $gtm_code; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized with sanitize_gtm_code().
 
 	} //end output_tag_manager_body
 
@@ -630,7 +616,11 @@ class Metronet_Tag_Manager {
 	* @param   string  $value   A variable to be sanitized
 	* @returns string   $value   A formatted variable
 	**/
-	private function sanitize_value( $value ) {
+	public function sanitize_value( $value ) {
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+		$value = (string) $value;
 		// Preserve any %placeholder% tokens before sanitizing
 		$placeholders = array();
 		$value = preg_replace_callback(
@@ -658,11 +648,15 @@ class Metronet_Tag_Manager {
 	* @param string $var - A variable to be sanitized
 	* @returns string $var - A formatted variable
 	**/
-	private function sanitize_variable_name( $var ) {
+	public function sanitize_variable_name( $var ) {
+		if ( ! is_scalar( $var ) ) {
+			return '';
+		}
+		$var = (string) $var;
 
 		$var = remove_accents($var);
 		//Code ripped from sanitize_title_with_dashes
-		$var = strip_tags($var);
+		$var = wp_strip_all_tags( $var );
 	// Preserve escaped octets.
 		$var = preg_replace('|%([a-fA-F0-9][a-fA-F0-9])|', '---$1---', $var);
 		// Remove percent signs that are not part of an octet.
@@ -670,8 +664,9 @@ class Metronet_Tag_Manager {
 		// Restore octets.
 		$var = preg_replace('|---([a-fA-F0-9][a-fA-F0-9])---|', '%$1', $var);
 
-		if (seems_utf8($var)) {
-			$var = utf8_uri_encode($var, 200);
+		$is_utf8 = function_exists( 'wp_is_valid_utf8' ) ? wp_is_valid_utf8( $var ) : seems_utf8( $var ); // phpcs:ignore WordPress.WP.DeprecatedFunctions.seems_utf8Found -- Fallback for WordPress older than 6.9.
+		if ( $is_utf8 ) {
+			$var = utf8_uri_encode( $var, 200 );
 		}
 
 		$var = preg_replace('/&.+?;/', '', $var); // kill entities
@@ -729,10 +724,14 @@ class Metronet_Tag_Manager {
 	*
 	*/
 	public function settings_page() {
+		if ( ! current_user_can( $this->get_settings_capability() ) ) {
+			wp_die( esc_html__( 'Permission denied.', 'metronet-tag-manager' ) );
+		}
 
 		//Handle saving of data
-		if ( isset( $_POST[ 'reset' ] ) || isset( $_POST[ 'submit' ] ) ) {
-			if ( !wp_verify_nonce( $_REQUEST[ '_metronet' ], 'save_metronet_settings_tags' ) ) {
+		if ( isset( $_POST['reset'] ) || isset( $_POST['submit'] ) ) {
+			$nonce = isset( $_REQUEST['_metronet'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['_metronet'] ) ) : '';
+			if ( ! wp_verify_nonce( $nonce, 'save_metronet_settings_tags' ) ) {
 				echo sprintf( '<div class="error"><p><strong>%s</strong></p></div>', esc_html__( 'This request cannot be verified', 'metronet-tag-manager' ) );
 					die( '' );
 			} else {
@@ -745,72 +744,27 @@ class Metronet_Tag_Manager {
 				$this->save_admin_options();
 			} elseif ( isset( $_POST['submit'] ) ) {
 
-				//Format the GTM Code for saving
-				add_filter( 'safe_style_css', array( $this, 'safe_css' ) );
-				$allowed_tags = array(
-					'iframe'   => array(
-						'src'    => true,
-						'style'  => true,
-						'width'  => true,
-						'height' => true,
-					),
-					'noscript' => array(
-					),
-					'script'   => array(
-						'data-cfasync' => true
-					),
-					'style' => array(
+				$gtm_code      = isset( $_POST['gtm-code'] ) ? wp_unslash( $_POST['gtm-code'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$gtm_code_head = isset( $_POST['gtm-code-head'] ) ? wp_unslash( $_POST['gtm-code-head'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$this->admin_options['code']      = $this->sanitize_gtm_code( $gtm_code );
+				$this->admin_options['code_head'] = $this->sanitize_gtm_code( $gtm_code_head );
 
-					)
-				);
-				$gtm_code = $_POST[ 'gtm-code' ];
-				$gtm_code_head = $_POST[ 'gtm-code-head' ];
-				$gtm_code_head = wp_kses( $gtm_code_head, $allowed_tags );
-				$gtm_code_head = str_replace( '&amp;', '&', $gtm_code_head );
-				$gtm_code = wp_kses( $gtm_code, $allowed_tags );
-				$gtm_code = str_replace( '&amp;', '&', $gtm_code );
-				remove_filter( 'safe_style_css', array( $this, 'safe_css' ) );
-				$this->admin_options[ 'code' ] = $gtm_code;
-				$this->admin_options[ 'code_head' ] = $gtm_code_head;
+				$posted_vars = isset( $_POST['tag_manager'] ) ? wp_unslash( $_POST['tag_manager'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$this->admin_options['variables'] = $this->sanitize_variable_list( $posted_vars );
 
-				//Save the regular post/post type variables
-				$variable_array = array();
-				if ( isset( $_POST[ 'tag_manager' ] ) && !empty( $_POST[ 'tag_manager' ] ) ) {
-					foreach( $_POST[ 'tag_manager' ] as $variable ) {
-						$name = $this->sanitize_variable_name( $variable[ 'name' ] );
-						$value = $this->sanitize_value( $variable[ 'value' ] );
-						$variable_array[] = array(
-							'name' => $name,
-							'value' => $value
-						);
-					}
-				}
-				$this->admin_options[ 'variables' ] = $variable_array;
-
-				//Save the external variables (used on home, archive templates)
-				$external_variable_array = array();
-				if ( isset( $_POST[ 'external_tag_manager' ] ) && !empty( $_POST[ 'external_tag_manager' ] ) ) {
-					foreach( $_POST[ 'external_tag_manager' ] as $variable ) {
-						$name = $this->sanitize_variable_name( $variable[ 'name' ] );
-						$value = $this->sanitize_value( $variable[ 'value' ] );
-						$external_variable_array[] = array(
-							'name' => $name,
-							'value' => $value
-						);
-					}
-				}
-				$this->admin_options[ 'external_variables' ] = $external_variable_array;
+				$posted_external = isset( $_POST['external_tag_manager'] ) ? wp_unslash( $_POST['external_tag_manager'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$this->admin_options['external_variables'] = $this->sanitize_variable_list( $posted_external );
 
 				// Save the other options
-				$this->admin_options['is_post_enabled']  = sanitize_text_field( wp_unslash( $_POST['is_post_enabled'] ) );
-				$this->admin_options['enable_tiny_mce']  = sanitize_text_field( wp_unslash( $_POST['enable_tiny_mce'] ) );
-				$this->admin_options['enable_gutenberg'] = sanitize_text_field( wp_unslash( $_POST['enable_gutenberg'] ) );
-				$this->admin_options['enable_login_page'] = sanitize_text_field( wp_unslash( $_POST['enable_login_page'] ) );
-				$this->admin_options['exclude_logged_in'] = sanitize_text_field( wp_unslash( $_POST['exclude_logged_in'] ) );
-				$this->admin_options['exclude_mobile']    = sanitize_text_field( wp_unslash( $_POST['exclude_mobile'] ) );
+				$this->admin_options['is_post_enabled']   = $this->sanitize_on_off( isset( $_POST['is_post_enabled'] ) ? sanitize_text_field( wp_unslash( $_POST['is_post_enabled'] ) ) : 'off' );
+				$this->admin_options['enable_tiny_mce']   = $this->sanitize_on_off( isset( $_POST['enable_tiny_mce'] ) ? sanitize_text_field( wp_unslash( $_POST['enable_tiny_mce'] ) ) : 'off' );
+				$this->admin_options['enable_gutenberg']  = $this->sanitize_on_off( isset( $_POST['enable_gutenberg'] ) ? sanitize_text_field( wp_unslash( $_POST['enable_gutenberg'] ) ) : 'off' );
+				$this->admin_options['enable_login_page'] = $this->sanitize_on_off( isset( $_POST['enable_login_page'] ) ? sanitize_text_field( wp_unslash( $_POST['enable_login_page'] ) ) : 'off' );
+				$this->admin_options['exclude_logged_in'] = $this->sanitize_on_off( isset( $_POST['exclude_logged_in'] ) ? sanitize_text_field( wp_unslash( $_POST['exclude_logged_in'] ) ) : 'off' );
+				$this->admin_options['exclude_mobile']    = $this->sanitize_on_off( isset( $_POST['exclude_mobile'] ) ? sanitize_text_field( wp_unslash( $_POST['exclude_mobile'] ) ) : 'off' );
 
 				// Consent Mode options
-				$this->admin_options['consent_mode'] = sanitize_text_field( wp_unslash( $_POST['consent_mode'] ) );
+				$this->admin_options['consent_mode'] = $this->sanitize_on_off( isset( $_POST['consent_mode'] ) ? sanitize_text_field( wp_unslash( $_POST['consent_mode'] ) ) : 'off' );
 				$consent_keys = array( 'analytics_storage', 'ad_storage', 'ad_user_data', 'ad_personalization', 'functionality_storage', 'personalization_storage', 'security_storage' );
 				foreach ( $consent_keys as $ck ) {
 					$allowed_val = isset( $_POST[ 'consent_' . $ck ] ) ? 'granted' : 'denied';
@@ -833,20 +787,16 @@ class Metronet_Tag_Manager {
 		<?php wp_nonce_field( 'save_metronet_settings_tags', '_metronet' ); ?>
 		<h2>Metronet Tag Manager</h2>
 		<?php
-		//Show the body error message (dismissable).
-		global $current_user;
-		$user_id = $current_user->ID;
-		if ( !get_user_meta( $user_id, 'gtm_body_notice', true ) ) {
-
-			$response = $this->get_message();
-			$response = json_decode($response, true);
-
-			foreach($response['messages'] as $message) {
-				echo '<div class="updated"><p>';
-					echo $message;
-				echo '</p></div>';
+		if ( isset( $_GET['mtm_import'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$import_status = sanitize_key( wp_unslash( $_GET['mtm_import'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( 'success' === $import_status ) {
+				echo '<div class="updated"><p>' . esc_html__( 'Settings imported.', 'metronet-tag-manager' ) . '</p></div>';
+			} elseif ( in_array( $import_status, array( 'error', 'invalid' ), true ) ) {
+				echo '<div class="error"><p>' . esc_html__( 'Settings import failed. Upload a JSON file exported from this plugin.', 'metronet-tag-manager' ) . '</p></div>';
 			}
 		}
+
+		$this->render_course_callout();
 		?>
 		<table class="form-table">
 			<tr valign="top">
@@ -854,9 +804,9 @@ class Metronet_Tag_Manager {
 				<td>
 					<p><?php esc_html_e( 'You can view your Container Snippet by logging into Google Tag Manager, clicking Workspace, and clicking on your GTM-XXXXX code.', 'metronet-tag-manager' ); ?></p>
 					<p><em><?php esc_html_e( 'Paste your Google Tag Manager code here, which will appear in the <head> portion of your site:', 'metronet-tag-manager' ); ?></em></p>
-					<p><textarea name="gtm-code-head" class="large-text code" rows="10"><?php echo stripslashes( esc_textarea( $gtm_code_head ) ); ?></textarea></p>
+					<p><textarea name="gtm-code-head" class="large-text code" rows="10"><?php echo esc_textarea( wp_unslash( $gtm_code_head ) ); ?></textarea></p>
 					<p><em><?php esc_html_e( 'Paste your Google Tag Manager code here, which will ideally appear after the opening <body> tag:', 'metronet-tag-manager' ); ?></em></p>
-					<p><textarea name="gtm-code" class="large-text code" rows="10"><?php echo stripslashes( esc_textarea( $gtm_code ) ); ?></textarea></p>
+					<p><textarea name="gtm-code" class="large-text code" rows="10"><?php echo esc_textarea( wp_unslash( $gtm_code ) ); ?></textarea></p>
 				</td>
 			</tr>
 			<tr valign="top">
@@ -914,82 +864,275 @@ class Metronet_Tag_Manager {
 					<?php endforeach; ?>
 				</td>
 			</tr>
-			<tr valign="top">
-				<th scope="row"><?php esc_html_e( 'Import / Export Settings', 'metronet-tag-manager' ); ?></th>
-				<td>
-					<p><?php esc_html_e( 'Export all plugin settings as a JSON file or import a previously exported file.', 'metronet-tag-manager' ); ?></p>
-					<p>
-						<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-ajax.php?action=mtm_export_settings' ), 'mtm_export_settings' ) ); ?>" class="button button-secondary">
-							<?php esc_html_e( 'Export Settings', 'metronet-tag-manager' ); ?>
-						</a>
-					</p>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" enctype="multipart/form-data">
-						<input type="hidden" name="action" value="mtm_import_settings" />
-						<?php wp_nonce_field( 'mtm_import_settings', 'mtm_import_nonce' ); ?>
-						<p>
-							<input type="file" name="mtm_import_file" accept=".json" />
-							<input type="submit" class="button button-secondary" value="<?php esc_attr_e( 'Import Settings', 'metronet-tag-manager' ); ?>" />
-						</p>
-					</form>
-				</td>
-			</tr>
 		</table>
-		<p class="submit"><?php submit_button( esc_html__( 'Reset to Defaults', 'metronet-tag-manager' ), 'delete', 'reset', false ); ?>&nbsp;&nbsp;&nbsp;<?php submit_button( esc_html__( 'Save Changes', 'metronet-tag-manager' ), 'primary', 'submit', false ); ?>
+		<p class="submit"><?php submit_button( esc_html__( 'Reset to Defaults', 'metronet-tag-manager' ), 'delete', 'reset', false ); ?>&nbsp;&nbsp;&nbsp;<?php submit_button( esc_html__( 'Save Changes', 'metronet-tag-manager' ), 'primary', 'submit', false ); ?></p>
+		</form>
+		<h2><?php esc_html_e( 'Import / Export Settings', 'metronet-tag-manager' ); ?></h2>
+		<p><?php esc_html_e( 'Export all plugin settings as a JSON file or import a previously exported file.', 'metronet-tag-manager' ); ?></p>
+		<p>
+			<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-ajax.php?action=mtm_export_settings' ), 'mtm_export_settings' ) ); ?>" class="button button-secondary">
+				<?php esc_html_e( 'Export Settings', 'metronet-tag-manager' ); ?>
+			</a>
+		</p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" enctype="multipart/form-data">
+			<input type="hidden" name="action" value="mtm_import_settings" />
+			<?php wp_nonce_field( 'mtm_import_settings', 'mtm_import_nonce' ); ?>
+			<p>
+				<input type="file" name="mtm_import_file" accept=".json,application/json" />
+				<input type="submit" class="button button-secondary" value="<?php esc_attr_e( 'Import Settings', 'metronet-tag-manager' ); ?>" />
+			</p>
+		</form>
 		<?php
 
 
 
 	} //end settings_page
 
+	/**
+	 * Deprecated. The remote dashboard message was removed in 1.6.1.
+	 *
+	 * @deprecated 1.6.1
+	 * @return string Empty JSON payload.
+	 */
 	public function get_message() {
-		$response = wp_remote_get( 'https://message.wpmetronet.com/data/pBk6gEfJop38QUCP.json', array( 'timeout' => 30 ) );
-		if ( is_wp_error( $response ) ) {
-			return '{"messages":[]}';
-		}
-		return wp_remote_retrieve_body( $response );
+		_deprecated_function( __METHOD__, '1.6.1' );
+		return '{"messages":[]}';
 	}
 
+	/**
+	 * Print the course callout on the plugin settings screen only.
+	 */
+	private function render_course_callout() {
+		?>
+		<div class="mtm-course-callout" style="max-width:720px;margin:12px 0 20px;padding:12px 16px;border:1px solid #c3c4c7;border-left:4px solid #2271b1;background:#fff;">
+			<p style="margin:0 0 6px;"><strong><?php esc_html_e( 'GA4 and Tag Manager Crash Course with AI', 'metronet-tag-manager' ); ?></strong></p>
+			<p style="margin:0 0 8px;"><?php esc_html_e( 'This course covers setting up GA4 and Google Tag Manager, and using AI tools safely to inspect tracking and reports.', 'metronet-tag-manager' ); ?></p>
+			<p style="margin:0;"><a href="<?php echo esc_url( 'https://wpmetronet.com/course/' ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View the course', 'metronet-tag-manager' ); ?></a></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Export plugin settings as JSON.
+	 */
 	public function ajax_export_settings() {
-		if ( ! current_user_can( 'manage_options' ) || ! check_ajax_referer( 'mtm_export_settings', false, false ) ) {
+		if ( ! current_user_can( $this->get_settings_capability() ) || ! check_ajax_referer( 'mtm_export_settings', false, false ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'metronet-tag-manager' ) );
 		}
-		$options = $this->get_admin_options();
+		$options  = $this->get_admin_options();
 		$filename = 'metronet-tag-manager-settings-' . gmdate( 'Y-m-d' ) . '.json';
+		nocache_headers();
 		header( 'Content-Type: application/json; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
-		header( 'Pragma: no-cache' );
 		echo wp_json_encode( $options, JSON_PRETTY_PRINT );
 		exit;
 	}
 
+	/**
+	 * Import plugin settings from an uploaded JSON file.
+	 */
 	public function ajax_import_settings() {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( $this->get_settings_capability() ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'metronet-tag-manager' ) );
 		}
 		check_ajax_referer( 'mtm_import_settings', 'mtm_import_nonce' );
 
-		if ( empty( $_FILES['mtm_import_file']['tmp_name'] ) ) {
-			wp_safe_redirect( add_query_arg( array( 'page' => 'metronet-tag-manager', 'mtm_import' => 'error' ), admin_url( 'options-general.php' ) ) );
+		$redirect_error = $this->get_settings_page_url( array( 'mtm_import' => 'error' ) );
+
+		if ( empty( $_FILES['mtm_import_file']['tmp_name'] ) || empty( $_FILES['mtm_import_file']['name'] ) ) {
+			wp_safe_redirect( $redirect_error );
 			exit;
 		}
 
-		$file_content = file_get_contents( sanitize_text_field( $_FILES['mtm_import_file']['tmp_name'] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-		$imported = json_decode( $file_content, true );
+		$tmp_name = $_FILES['mtm_import_file']['tmp_name']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( ! is_string( $tmp_name ) || ! is_uploaded_file( $tmp_name ) ) {
+			wp_safe_redirect( $redirect_error );
+			exit;
+		}
+
+		$file_size = isset( $_FILES['mtm_import_file']['size'] ) ? (int) $_FILES['mtm_import_file']['size'] : 0;
+		if ( $file_size <= 0 || $file_size > 1048576 ) {
+			wp_safe_redirect( $redirect_error );
+			exit;
+		}
+
+		$file_name = sanitize_file_name( wp_unslash( $_FILES['mtm_import_file']['name'] ) );
+		$ext       = strtolower( pathinfo( $file_name, PATHINFO_EXTENSION ) );
+		if ( 'json' !== $ext ) {
+			wp_safe_redirect( $this->get_settings_page_url( array( 'mtm_import' => 'invalid' ) ) );
+			exit;
+		}
+
+		$file_content = file_get_contents( $tmp_name ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$imported     = json_decode( $file_content, true );
 
 		if ( ! is_array( $imported ) ) {
-			wp_safe_redirect( add_query_arg( array( 'page' => 'metronet-tag-manager', 'mtm_import' => 'invalid' ), admin_url( 'options-general.php' ) ) );
+			wp_safe_redirect( $this->get_settings_page_url( array( 'mtm_import' => 'invalid' ) ) );
 			exit;
 		}
 
-		$defaults = $this->get_default_options();
-		$merged   = array();
-		foreach ( $defaults as $key => $default_val ) {
-			$merged[ $key ] = isset( $imported[ $key ] ) ? $imported[ $key ] : $default_val;
-		}
-		$this->save_admin_options( $merged );
+		$this->save_admin_options( $this->sanitize_imported_options( $imported ) );
 
-		wp_safe_redirect( add_query_arg( array( 'page' => 'metronet-tag-manager', 'mtm_import' => 'success' ), admin_url( 'options-general.php' ) ) );
+		wp_safe_redirect( $this->get_settings_page_url( array( 'mtm_import' => 'success' ) ) );
 		exit;
+	}
+
+	/**
+	 * Capability required to manage plugin settings.
+	 *
+	 * @return string
+	 */
+	private function get_settings_capability() {
+		return $this->is_multisite() ? 'manage_network' : 'manage_options';
+	}
+
+	/**
+	 * Settings screen URL for the current context.
+	 *
+	 * @param array $args Extra query args.
+	 * @return string
+	 */
+	private function get_settings_page_url( $args = array() ) {
+		$base = $this->is_multisite() ? network_admin_url( 'settings.php' ) : admin_url( 'options-general.php' );
+		$args = array_merge( array( 'page' => 'metronet-tag-manager' ), $args );
+		return add_query_arg( $args, $base );
+	}
+
+	/**
+	 * Sanitize a GTM snippet with the same kses rules used on the front end.
+	 *
+	 * @param string $code Raw snippet.
+	 * @return string
+	 */
+	private function sanitize_gtm_code( $code ) {
+		if ( ! is_string( $code ) ) {
+			return '';
+		}
+
+		// WordPress 7.x kses drops NOSCRIPT even when it is listed as allowed.
+		// Keep a sanitized noscript wrapper so the GTM body snippet still prints.
+		$noscripts = array();
+		$code      = preg_replace_callback(
+			'#<noscript\b[^>]*>(.*?)</noscript>#is',
+			function ( $matches ) use ( &$noscripts ) {
+				$inner = wp_kses(
+					$matches[1],
+					array(
+						'iframe' => array(
+							'src'    => true,
+							'style'  => true,
+							'width'  => true,
+							'height' => true,
+						),
+					)
+				);
+				$token             = '<!--MTM_NOSCRIPT_' . count( $noscripts ) . '-->';
+				$noscripts[ $token ] = '<noscript>' . $inner . '</noscript>';
+				return $token;
+			},
+			$code
+		);
+
+		add_filter( 'safe_style_css', array( $this, 'safe_css' ) );
+		$allowed_tags = array(
+			'iframe'   => array(
+				'src'    => true,
+				'style'  => true,
+				'width'  => true,
+				'height' => true,
+			),
+			'script'   => array(
+				'data-cfasync' => true,
+			),
+			'style'    => array(),
+		);
+		$code = wp_kses( $code, $allowed_tags );
+		$code = str_replace( '&amp;', '&', $code );
+		remove_filter( 'safe_style_css', array( $this, 'safe_css' ) );
+
+		if ( ! empty( $noscripts ) ) {
+			$code = str_replace( array_keys( $noscripts ), array_values( $noscripts ), $code );
+		}
+
+		return $code;
+	}
+
+	/**
+	 * Sanitize a list of dataLayer name/value pairs.
+	 *
+	 * @param mixed $list Posted or imported list.
+	 * @return array
+	 */
+	private function sanitize_variable_list( $list ) {
+		$variable_array = array();
+		if ( ! is_array( $list ) ) {
+			return $variable_array;
+		}
+		foreach ( $list as $variable ) {
+			if ( ! is_array( $variable ) ) {
+				continue;
+			}
+			$name  = isset( $variable['name'] ) ? $this->sanitize_variable_name( $variable['name'] ) : '';
+			$value = isset( $variable['value'] ) ? $this->sanitize_value( $variable['value'] ) : '';
+			$variable_array[] = array(
+				'name'  => $name,
+				'value' => $value,
+			);
+		}
+		return $variable_array;
+	}
+
+	/**
+	 * Limit a toggle to on or off.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	private function sanitize_on_off( $value ) {
+		return ( is_string( $value ) && 'on' === $value ) ? 'on' : 'off';
+	}
+
+	/**
+	 * Limit a consent state to granted or denied.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	private function sanitize_consent_value( $value ) {
+		return ( is_string( $value ) && 'granted' === $value ) ? 'granted' : 'denied';
+	}
+
+	/**
+	 * Sanitize imported settings using the same rules as the settings form.
+	 *
+	 * @param array $imported Decoded JSON.
+	 * @return array
+	 */
+	private function sanitize_imported_options( $imported ) {
+		$defaults = $this->get_default_options();
+		$merged   = $defaults;
+
+		$merged['code']      = isset( $imported['code'] ) ? $this->sanitize_gtm_code( $imported['code'] ) : $defaults['code'];
+		$merged['code_head'] = isset( $imported['code_head'] ) ? $this->sanitize_gtm_code( $imported['code_head'] ) : $defaults['code_head'];
+		$merged['variables'] = isset( $imported['variables'] ) ? $this->sanitize_variable_list( $imported['variables'] ) : $defaults['variables'];
+		$merged['external_variables'] = isset( $imported['external_variables'] ) ? $this->sanitize_variable_list( $imported['external_variables'] ) : $defaults['external_variables'];
+
+		$toggle_keys = array( 'is_post_enabled', 'enable_tiny_mce', 'enable_gutenberg', 'enable_login_page', 'exclude_logged_in', 'exclude_mobile', 'consent_mode' );
+		foreach ( $toggle_keys as $toggle_key ) {
+			if ( isset( $imported[ $toggle_key ] ) ) {
+				$merged[ $toggle_key ] = $this->sanitize_on_off( $imported[ $toggle_key ] );
+			}
+		}
+
+		$consent_keys = array( 'analytics_storage', 'ad_storage', 'ad_user_data', 'ad_personalization', 'functionality_storage', 'personalization_storage', 'security_storage' );
+		foreach ( $consent_keys as $ck ) {
+			$opt_key = 'consent_' . $ck;
+			if ( isset( $imported[ $opt_key ] ) ) {
+				$merged[ $opt_key ] = $this->sanitize_consent_value( $imported[ $opt_key ] );
+			}
+		}
+
+		return $merged;
 	}
 
 } //end class Metronet_Tag_Manager

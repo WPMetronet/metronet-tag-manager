@@ -1,3 +1,12 @@
+<?php
+/**
+ * TinyMCE popup for Metronet Tag Manager.
+ *
+ * @package Metronet_Tag_Manager
+ */
+
+defined( 'ABSPATH' ) || exit;
+?>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
 	<title>Metronet Tag Manager</title>

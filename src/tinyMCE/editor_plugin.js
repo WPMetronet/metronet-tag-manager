@@ -10,9 +10,10 @@
 
 			// Call form
 			onclick: function() {
+				var nonce = ( window.mtmTinyMCE && window.mtmTinyMCE.nonce ) ? window.mtmTinyMCE.nonce : '';
 				editor.windowManager.open({
 					title: 'Metronet Tag Manager',
-					url: ajaxurl + '?action=mtm_addparams',
+					url: ajaxurl + '?action=mtm_addparams&_wpnonce=' + encodeURIComponent( nonce ),
 					width: 400,
 					height: 600,
 				});
