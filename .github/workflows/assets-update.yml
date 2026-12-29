@@ -1,0 +1,25 @@
+name: Update WordPress.org assets
+
+on:
+  workflow_dispatch:
+
+jobs:
+  asset-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      # Plugin files, including readme.txt, ship from src/. The asset-update
+      # action reads the readme from the repository root.
+      - name: Stage WordPress.org readme
+        run: cp src/readme.txt readme.txt
+
+      - name: WordPress Plugin Asset Update
+        uses: 10up/action-wordpress-plugin-asset-update@stable
+        env:
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SLUG: metronet-tag-manager
+          BUILD_DIR: src
+          ASSETS_DIR: .wordpress-org
+          IGNORE_OTHER_FILES: true

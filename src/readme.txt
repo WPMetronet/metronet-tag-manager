@@ -129,10 +129,12 @@ The plugin does not send data to these AI services unless the assistant is enabl
 
 == Screenshots ==
 
-1. Google Tag Manager account dashboard
-2. Google Tag Manager workspace
-3. Recommended Google Tag Manager snippet
-4. Google Tag Manager snippet inside the plugin
+1. General settings tab with Container ID, server-side GTM domain, exclusions, and the course callout.
+2. Events and DataLayer tab with automatic form and click tracking, GTM container export, and global dataLayer variables.
+3. Consent Mode tab with Consent Mode v2 defaults, region settings, and CMP tie-ins including OneTrust, Cookiebot, CookieYes, and Complianz.
+4. Optional AI Assistant tab with site scan and plain-English event suggestions using your own API key.
+5. Health Check tab showing container status, enabled modules, and tracking diagnostics.
+6. Admin-only frontend dataLayer debug panel showing live pushes on the page.
 
 == Changelog ==
 
