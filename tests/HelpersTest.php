@@ -128,4 +128,64 @@ class HelpersTest extends TestCase {
 		$this->assertContains( 'form_id', $parsed['events'][0]['variables'] );
 		$this->assertContains( 'bad', $parsed['events'][0]['variables'] );
 	}
+
+	/**
+	 * OneTrust category IDs keep only safe characters and fall back to defaults.
+	 */
+	public function test_onetrust_category_sanitization() {
+		$this->assertSame( 'C0002', MTM_Helpers::sanitize_cmp_category_id( 'C0002', 'C0002' ) );
+		$this->assertSame( 'C0004', MTM_Helpers::sanitize_cmp_category_id( 'C0004', 'C0004' ) );
+		$this->assertSame( 'C0002', MTM_Helpers::sanitize_cmp_category_id( 'C0002<script>', 'C0002' ) );
+		$this->assertSame( 'analytics_1', MTM_Helpers::sanitize_cmp_category_id( 'analytics_1', 'C0002' ) );
+		$this->assertSame( 'onetrust', MTM_Helpers::sanitize_cmp_platform( 'onetrust' ) );
+		$this->assertSame( 'auto', MTM_Helpers::sanitize_cmp_platform( 'not-a-cmp' ) );
+	}
+
+	/**
+	 * Cookiebot is an allowed platform and uses the Cookiebot ignore attribute.
+	 */
+	public function test_cookiebot_platform_and_script_attribute() {
+		$this->assertSame( 'cookiebot', MTM_Helpers::sanitize_cmp_platform( 'cookiebot' ) );
+		$attrs = MTM_Consent::script_ignore_attributes(
+			array(
+				'consent_mode'       => 'on',
+				'consent_cmp'        => 'cookiebot',
+				'consent_cmp_ignore' => 'on',
+			)
+		);
+		$this->assertSame( 'ignore', $attrs['data-cookieconsent'] );
+		$html = MTM_Helpers::inject_script_attributes( '<script>gtm()</script>', $attrs );
+		$this->assertStringContainsString( 'data-cookieconsent="ignore"', $html );
+	}
+
+	/**
+	 * Custom CMP attributes and event names are strictly validated.
+	 */
+	public function test_custom_cmp_sanitization_and_script_attribute() {
+		$this->assertSame( 'data-cmp-ignore', MTM_Helpers::sanitize_cmp_data_attribute( 'data-cmp-ignore' ) );
+		$this->assertSame( '', MTM_Helpers::sanitize_cmp_data_attribute( 'onclick' ) );
+		$this->assertSame( '', MTM_Helpers::sanitize_cmp_data_attribute( 'data-foo" onclick="alert(1)' ) );
+		$this->assertSame( 'my_cmp_consent_update', MTM_Helpers::sanitize_cmp_event_name( 'my_cmp_consent_update' ) );
+		$this->assertSame( '', MTM_Helpers::sanitize_cmp_event_name( 'alert(1)' ) );
+
+		$attrs = MTM_Consent::script_ignore_attributes(
+			array(
+				'consent_mode'        => 'on',
+				'consent_cmp'         => 'custom',
+				'consent_cmp_ignore'  => 'on',
+				'consent_custom_attr' => 'data-usercentrics-ignore',
+			)
+		);
+		$this->assertSame( 'ignore', $attrs['data-usercentrics-ignore'] );
+
+		$onetrust = MTM_Consent::script_ignore_attributes(
+			array(
+				'consent_mode'       => 'on',
+				'consent_cmp'        => 'onetrust',
+				'consent_cmp_ignore' => 'on',
+			)
+		);
+		$html     = MTM_Helpers::inject_script_attributes( '<script>window.gtmLoaded=true;</script>', $onetrust );
+		$this->assertStringContainsString( 'data-ot-ignore', $html );
+	}
 }

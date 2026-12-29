@@ -1,7 +1,21 @@
 (function ($) {
 	'use strict';
 
+	function toggleCmpFields() {
+		var platform = $('#consent_cmp').val() || 'auto';
+		$('.mtm-cmp-fields').hide();
+		if (platform === 'onetrust' || platform === 'auto') {
+			$('.mtm-cmp-onetrust').show();
+		}
+		if (platform === 'custom') {
+			$('.mtm-cmp-custom').show();
+		}
+	}
+
 	$(function () {
+		toggleCmpFields();
+		$('#consent_cmp').on('change', toggleCmpFields);
+
 		$('#mtm-ai-scan').on('click', function (event) {
 			event.preventDefault();
 			var $out = $('#mtm-ai-scan-result');

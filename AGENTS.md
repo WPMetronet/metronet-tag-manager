@@ -16,7 +16,7 @@ Metronet Tag Manager is a WordPress plugin that prints the Google Tag Manager sn
 | Path | Purpose |
 | --- | --- |
 | `src/metronet-tag-manager.php` | Main plugin class `Metronet_Tag_Manager`: settings save, meta box, front-end output, placeholders, import and export |
-| `src/includes/` | 2.0 modules: container, consent, events, WooCommerce, GTM JSON, health, debug, AI, abilities, admin tabs |
+| `src/includes/` | 2.0 modules: container, consent and CMP bridges, events, WooCommerce, GTM JSON, health, debug, AI, abilities, admin tabs |
 | `src/gutenberg/class-gutenberg.php` | Block editor support: `mtm/link` format, `metronettagmanager/datalayer-push` block, REST routes under `metronet-tag-manager/v1` |
 | `src/tinyMCE/` | Classic editor button and its popup |
 | `src/js/mtm-settings.js` | Add and remove rows on the settings screen and meta box |
@@ -25,12 +25,13 @@ Metronet Tag Manager is a WordPress plugin that prints the Google Tag Manager sn
 | `resources/js/main.js`, `resources/css/gutenberg.scss` | Block editor source |
 | `src/js/gutenberg/main.js`, `src/css/gutenberg.css` | Built block editor assets |
 | `src/readme.txt` | WordPress.org readme |
-| `tests/` | PHPUnit tests for helpers, container JSON, purchase dedupe, and secret stripping |
+| `tests/` | PHPUnit tests for helpers, container JSON, purchase dedupe, secret stripping, and CMP sanitization |
 | `versions/` | Copies of older releases, kept for reference |
 
 ## Data
 
 * Option `metronet_tag_manager` (site option on network-activated Multisite) holds settings, including the GTM snippets in `code` and `code_head`. New 2.0 keys are merged with defaults so 1.6.x options keep working.
+* Consent Mode CMP keys include `consent_cmp`, `consent_update_mode`, `consent_cmp_ignore`, OneTrust category IDs, and custom event or `data-*` attribute names.
 * Option `metronet_tag_manager_ai_key` stores the optional AI API key. It is not part of the exported settings array.
 * Post meta `_gtm_vars` holds per-post dataLayer variables as an array of `name` and `value` pairs.
 * Post meta `_mtm_disable_gtm` turns GTM off on one post or page.

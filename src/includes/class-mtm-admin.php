@@ -255,7 +255,52 @@ class MTM_Admin {
 					<p><label><?php esc_html_e( 'wait_for_update (milliseconds)', 'metronet-tag-manager' ); ?> <input type="number" min="0" max="10000" name="consent_wait_for_update" value="<?php echo esc_attr( isset( $options['consent_wait_for_update'] ) ? (string) $options['consent_wait_for_update'] : '500' ); ?>" /></label></p>
 					<p><input type="hidden" value="off" name="consent_region_defaults" /><label><input type="checkbox" name="consent_region_defaults" value="on" <?php checked( isset( $options['consent_region_defaults'] ) ? $options['consent_region_defaults'] : 'off', 'on' ); ?> /> <?php esc_html_e( 'Also print the same defaults for specific regions', 'metronet-tag-manager' ); ?></label></p>
 					<p><label><?php esc_html_e( 'Region codes', 'metronet-tag-manager' ); ?> <input type="text" class="regular-text" name="consent_region" value="<?php echo esc_attr( isset( $options['consent_region'] ) ? $options['consent_region'] : '' ); ?>" placeholder="US, EU, GB" /></label></p>
-					<p><input type="hidden" value="off" name="consent_bridge" /><label><input type="checkbox" name="consent_bridge" value="on" <?php checked( isset( $options['consent_bridge'] ) ? $options['consent_bridge'] : 'off', 'on' ); ?> /> <?php esc_html_e( 'Send consent updates from WP Consent API when Complianz or CookieYes is not already doing that', 'metronet-tag-manager' ); ?></label></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Cookie consent platform', 'metronet-tag-manager' ); ?></th>
+				<td>
+					<p><?php esc_html_e( 'Choose the consent tool this site uses. These settings help GTM receive the visitor choice. They do not make a site legally compliant.', 'metronet-tag-manager' ); ?></p>
+					<p>
+						<label for="consent_cmp"><?php esc_html_e( 'Consent platform', 'metronet-tag-manager' ); ?></label><br />
+						<select name="consent_cmp" id="consent_cmp">
+							<?php
+							$platforms   = array(
+								'auto'           => __( 'Auto-detect active consent plugins', 'metronet-tag-manager' ),
+								'onetrust'       => 'OneTrust',
+								'cookiebot'      => 'Cookiebot',
+								'cookieyes'      => 'CookieYes',
+								'complianz'      => 'Complianz',
+								'wp_consent_api' => 'WP Consent API',
+								'custom'         => __( 'Custom / Other CMP', 'metronet-tag-manager' ),
+							);
+							$current_cmp = isset( $options['consent_cmp'] ) ? MTM_Helpers::sanitize_cmp_platform( $options['consent_cmp'] ) : 'auto';
+							foreach ( $platforms as $slug => $label ) :
+								?>
+								<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $current_cmp, $slug ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</p>
+					<p class="description"><?php esc_html_e( 'Custom covers tools such as Usercentrics, Termly, Osano, Didomi, Iubenda, and TrustArc.', 'metronet-tag-manager' ); ?></p>
+					<p>
+						<label><?php esc_html_e( 'Consent updates', 'metronet-tag-manager' ); ?></label><br />
+						<?php $update_mode = isset( $options['consent_update_mode'] ) ? MTM_Helpers::sanitize_consent_update_mode( $options['consent_update_mode'] ) : 'send'; ?>
+						<label><input type="radio" name="consent_update_mode" value="send" <?php checked( $update_mode, 'send' ); ?> /> <?php esc_html_e( 'Send consent updates from MetroNet', 'metronet-tag-manager' ); ?></label><br />
+						<label><input type="radio" name="consent_update_mode" value="defaults_only" <?php checked( $update_mode, 'defaults_only' ); ?> /> <?php esc_html_e( 'Only set default state / let CMP handle updates', 'metronet-tag-manager' ); ?></label>
+					</p>
+					<p class="description"><?php esc_html_e( 'Use the second choice when OneTrust, Cookiebot, CookieYes, or Complianz already sends Consent Mode v2 updates.', 'metronet-tag-manager' ); ?></p>
+					<p><input type="hidden" value="off" name="consent_cmp_ignore" /><label><input type="checkbox" name="consent_cmp_ignore" value="on" <?php checked( isset( $options['consent_cmp_ignore'] ) ? $options['consent_cmp_ignore'] : 'on', 'on' ); ?> /> <?php esc_html_e( 'Add the CMP ignore attribute to the GTM loader so Consent Mode can still send cookieless pings', 'metronet-tag-manager' ); ?></label></p>
+					<div class="mtm-cmp-fields mtm-cmp-onetrust">
+						<p><label><?php esc_html_e( 'OneTrust analytics category', 'metronet-tag-manager' ); ?> <input type="text" name="consent_ot_analytics" value="<?php echo esc_attr( isset( $options['consent_ot_analytics'] ) ? $options['consent_ot_analytics'] : 'C0002' ); ?>" /></label></p>
+						<p><label><?php esc_html_e( 'OneTrust functional category', 'metronet-tag-manager' ); ?> <input type="text" name="consent_ot_functional" value="<?php echo esc_attr( isset( $options['consent_ot_functional'] ) ? $options['consent_ot_functional'] : 'C0003' ); ?>" /></label></p>
+						<p><label><?php esc_html_e( 'OneTrust advertising category', 'metronet-tag-manager' ); ?> <input type="text" name="consent_ot_ads" value="<?php echo esc_attr( isset( $options['consent_ot_ads'] ) ? $options['consent_ot_ads'] : 'C0004' ); ?>" /></label></p>
+						<p class="description"><?php esc_html_e( 'Defaults: C0002 maps to analytics_storage, C0003 maps to functionality_storage and personalization_storage, C0004 maps to ad_storage, ad_user_data, and ad_personalization. security_storage stays granted.', 'metronet-tag-manager' ); ?></p>
+					</div>
+					<div class="mtm-cmp-fields mtm-cmp-custom">
+						<p><label><?php esc_html_e( 'Custom browser event name', 'metronet-tag-manager' ); ?> <input type="text" class="regular-text" name="consent_custom_event" value="<?php echo esc_attr( isset( $options['consent_custom_event'] ) ? $options['consent_custom_event'] : '' ); ?>" placeholder="my_cmp_consent_update" /></label></p>
+						<p><label><?php esc_html_e( 'Custom script attribute', 'metronet-tag-manager' ); ?> <input type="text" class="regular-text" name="consent_custom_attr" value="<?php echo esc_attr( isset( $options['consent_custom_attr'] ) ? $options['consent_custom_attr'] : '' ); ?>" placeholder="data-cmp-ignore" /></label></p>
+						<p class="description"><?php esc_html_e( 'A custom CMP can call window.mtmUpdateConsent({ analytics_storage: "granted", ad_storage: "denied" }) after the visitor chooses.', 'metronet-tag-manager' ); ?></p>
+					</div>
 				</td>
 			</tr>
 		</table>
@@ -371,7 +416,7 @@ class MTM_Admin {
 			'general'     => array( 'is_post_enabled', 'enable_tiny_mce', 'enable_gutenberg', 'enable_login_page', 'exclude_logged_in', 'exclude_mobile', 'csp_nonce', 'skip_staging', 'block_custom_html' ),
 			'events'      => array( 'event_forms', 'event_outbound', 'event_downloads', 'event_phone', 'event_email', 'debug_panel' ),
 			'woocommerce' => array( 'woo_events' ),
-			'consent'     => array( 'consent_mode', 'consent_region_defaults', 'consent_bridge' ),
+			'consent'     => array( 'consent_mode', 'consent_region_defaults', 'consent_cmp_ignore' ),
 			'ai'          => array( 'ai_enabled', 'ai_share_scan' ),
 		);
 
@@ -402,6 +447,7 @@ class MTM_Admin {
 			foreach ( MTM_Consent::keys() as $ck ) {
 				$options[ 'consent_' . $ck ] = isset( $post[ 'consent_' . $ck ] ) ? 'granted' : 'denied';
 			}
+			MTM_Consent::sanitize_into( $post, $options );
 		}
 
 		if ( 'ai' === $tab ) {

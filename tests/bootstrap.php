@@ -35,3 +35,4 @@ if ( ! function_exists( 'wp_json_encode' ) ) {
 require_once dirname( __DIR__ ) . '/src/includes/class-mtm-helpers.php';
 require_once dirname( __DIR__ ) . '/src/includes/class-mtm-gtm-export.php';
 require_once dirname( __DIR__ ) . '/src/includes/class-mtm-ai.php';
+require_once dirname( __DIR__ ) . '/src/includes/class-mtm-consent.php';

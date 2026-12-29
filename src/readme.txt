@@ -26,6 +26,7 @@ This plugin lets you:
 * Send WooCommerce GA4 ecommerce events for classic and block cart and checkout pages.
 * Download a GTM container JSON file that matches the events you enabled.
 * Set Google Consent Mode v2 defaults, wait_for_update, and optional region defaults.
+* Tie Consent Mode to a consent platform such as OneTrust, Cookiebot, CookieYes, Complianz, WP Consent API, or a custom CMP.
 * Skip GTM for logged-in users, selected roles, mobile devices, staging sites, or a single post.
 * Export and import plugin settings as a JSON file. API keys are not included.
 * Run a local tracking health check in settings and in WordPress Site Health.
@@ -80,7 +81,7 @@ Yes. Use a placeholder such as %post_title%, or add your own with a filter. See 
 
 = Does the plugin support Consent Mode? =
 
-Yes. Turn on Consent Mode v2 in the settings and choose the default state for each consent type. The defaults print before the GTM snippet. A consent banner or CMP still needs to send the consent update when a visitor makes a choice. These settings do not by themselves make a site legally compliant.
+Yes. Turn on Consent Mode v2 in the settings and choose the default state for each consent type. The defaults print before the GTM snippet. On the Consent Mode tab you can pick a consent platform, choose whether MetroNet sends updates or the CMP does, and add a CMP ignore attribute to the GTM loader. A consent banner still needs to send the visitor choice. These settings do not by themselves make a site legally compliant.
 
 = Does the plugin work on Multisite? =
 
@@ -142,6 +143,7 @@ The plugin does not send data to these AI services unless the assistant is enabl
 * Added filterable CSP nonce support for inline scripts.
 * Added role exclusions, staging and local skip, a per-post GTM off switch, and an optional gtm.blocklist setting.
 * Added Consent Mode wait_for_update, region defaults, and a WP Consent API update bridge that stays off when Complianz or CookieYes already send Consent Mode updates.
+* Added Consent Mode CMP tie-in settings for OneTrust, Cookiebot, CookieYes, Complianz, WP Consent API, and custom platforms, plus a mode that leaves updates to the CMP and an option to add the CMP ignore attribute to the GTM loader.
 * Removed wording that promised legal compliance from Consent Mode settings.
 * Added opt-in form and click events for Contact Form 7, WPForms, Gravity Forms, outbound links, downloads, phone links, and email links.
 * Added WooCommerce GA4 ecommerce events for classic and block carts, with purchase deduplication on the order.

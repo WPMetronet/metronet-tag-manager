@@ -317,6 +317,126 @@ class MTM_Helpers {
 	}
 
 	/**
+	 * Allowed CMP platform slugs.
+	 *
+	 * @return string[]
+	 */
+	public static function cmp_platforms() {
+		return array( 'auto', 'onetrust', 'cookiebot', 'cookieyes', 'complianz', 'wp_consent_api', 'custom' );
+	}
+
+	/**
+	 * Sanitize a CMP platform slug.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_cmp_platform( $value ) {
+		$value = is_string( $value ) ? strtolower( trim( $value ) ) : '';
+		return in_array( $value, self::cmp_platforms(), true ) ? $value : 'auto';
+	}
+
+	/**
+	 * Sanitize the consent update mode.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string send|defaults_only
+	 */
+	public static function sanitize_consent_update_mode( $value ) {
+		return ( is_string( $value ) && 'defaults_only' === $value ) ? 'defaults_only' : 'send';
+	}
+
+	/**
+	 * Sanitize a CMP category ID.
+	 *
+	 * @param mixed  $value    Raw ID.
+	 * @param string $fallback Fallback when invalid.
+	 * @return string
+	 */
+	public static function sanitize_cmp_category_id( $value, $fallback = '' ) {
+		if ( ! is_scalar( $value ) ) {
+			return $fallback;
+		}
+		$value = trim( (string) $value );
+		if ( preg_match( '/^[A-Za-z0-9_-]+$/', $value ) ) {
+			return $value;
+		}
+		return $fallback;
+	}
+
+	/**
+	 * Sanitize a custom CMP data attribute name.
+	 *
+	 * @param mixed $value Raw attribute name.
+	 * @return string
+	 */
+	public static function sanitize_cmp_data_attribute( $value ) {
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+		$value = strtolower( trim( (string) $value ) );
+		return preg_match( '/^data-[a-z0-9-]+$/', $value ) ? $value : '';
+	}
+
+	/**
+	 * Sanitize a custom browser event name.
+	 *
+	 * @param mixed $value Raw event name.
+	 * @return string
+	 */
+	public static function sanitize_cmp_event_name( $value ) {
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+		$value = trim( (string) $value );
+		return preg_match( '/^[A-Za-z][A-Za-z0-9_.:-]{0,80}$/', $value ) ? $value : '';
+	}
+
+	/**
+	 * Add attributes to script tags that do not already have them.
+	 *
+	 * @param string $html  HTML that may contain script tags.
+	 * @param array  $attrs Attribute name => value. Empty value prints a boolean attribute.
+	 * @return string
+	 */
+	public static function inject_script_attributes( $html, $attrs ) {
+		if ( ! is_string( $html ) || '' === $html || ! is_array( $attrs ) || empty( $attrs ) ) {
+			return is_string( $html ) ? $html : '';
+		}
+
+		$clean = array();
+		foreach ( $attrs as $name => $value ) {
+			$name = strtolower( (string) $name );
+			if ( ! preg_match( '/^data-[a-z0-9-]+$/', $name ) ) {
+				continue;
+			}
+			$clean[ $name ] = is_scalar( $value ) ? (string) $value : '';
+		}
+		if ( empty( $clean ) ) {
+			return $html;
+		}
+
+		return preg_replace_callback(
+			'/<script\b([^>]*)>/i',
+			function ( $matches ) use ( $clean ) {
+				$extra = '';
+				foreach ( $clean as $name => $value ) {
+					if ( preg_match( '/\s' . preg_quote( $name, '/' ) . '(\s|=|$)/i', $matches[1] ) ) {
+						continue;
+					}
+					if ( '' === $value ) {
+						$extra .= ' ' . $name;
+					} else {
+						$extra .= ' ' . $name . '="' . htmlspecialchars( $value, ENT_QUOTES, 'UTF-8' ) . '"';
+					}
+				}
+				return '<script' . $extra . $matches[1] . '>';
+			},
+			$html
+		);
+	}
+
+	/**
 	 * Add a CSP nonce attribute to script tags that do not already have one.
 	 *
 	 * @param string $html  HTML that may contain script tags.

@@ -24,6 +24,7 @@ Metronet Tag Manager is owned by Ruskin Consulting and updated and maintained by
 * Send WooCommerce GA4 ecommerce events when WooCommerce is active.
 * Download a GTM container JSON file for the events you enabled.
 * Set Google Consent Mode v2 defaults, wait_for_update, and optional region defaults.
+* Tie Consent Mode to OneTrust, Cookiebot, CookieYes, Complianz, WP Consent API, or a custom CMP.
 * Skip GTM for logged-in users, selected roles, mobile devices, staging sites, or a single post.
 * Export and import settings as JSON. API keys are not included.
 * Run a local health check from settings or WordPress Site Health.

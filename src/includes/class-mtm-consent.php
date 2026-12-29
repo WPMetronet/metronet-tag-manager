@@ -5,7 +5,7 @@
  * @package Metronet_Tag_Manager
  */
 
-defined( 'ABSPATH' ) || exit;
+defined( 'ABSPATH' ) || defined( 'MTM_UNIT_TEST' ) || exit;
 
 /**
  * Consent Mode output and update bridges.
@@ -82,22 +82,114 @@ class MTM_Consent {
 	}
 
 	/**
+	 * Detect an active WordPress consent plugin.
+	 *
+	 * @return string Empty when none is detected.
+	 */
+	public static function detect_cmp() {
+		if ( defined( 'CMPLZ_VERSION' ) || class_exists( 'COMPLIANZ' ) ) {
+			return 'complianz';
+		}
+		if ( defined( 'CLI_VERSION' ) || function_exists( 'cookieyes_accepted' ) || class_exists( 'Cookie_Law_Info' ) ) {
+			return 'cookieyes';
+		}
+		if ( defined( 'CYBOT_COOKIEBOT_VERSION' ) || class_exists( 'Cookiebot_WP' ) ) {
+			return 'cookiebot';
+		}
+		if ( defined( 'WP_CONSENT_API_VERSION' ) || class_exists( 'WP_Consent_API' ) || function_exists( 'wp_has_consent' ) ) {
+			return 'wp_consent_api';
+		}
+		return '';
+	}
+
+	/**
+	 * Resolve the CMP platform, including auto-detect.
+	 *
+	 * @param array $options Plugin options.
+	 * @return string
+	 */
+	public static function resolved_platform( $options ) {
+		$platform = isset( $options['consent_cmp'] ) ? MTM_Helpers::sanitize_cmp_platform( $options['consent_cmp'] ) : 'auto';
+		if ( 'auto' !== $platform ) {
+			return $platform;
+		}
+		$detected = self::detect_cmp();
+		return $detected ? $detected : 'auto';
+	}
+
+	/**
+	 * Whether MetroNet should send consent updates.
+	 *
+	 * @param array $options Plugin options.
+	 * @return bool
+	 */
+	public static function should_send_updates( $options ) {
+		$mode = isset( $options['consent_update_mode'] ) ? MTM_Helpers::sanitize_consent_update_mode( $options['consent_update_mode'] ) : 'send';
+		if ( 'defaults_only' === $mode ) {
+			return false;
+		}
+		if ( isset( $options['consent_bridge'] ) && 'off' === $options['consent_bridge'] && empty( $options['consent_update_mode'] ) ) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
 	 * Whether a CMP already sends Consent Mode updates.
 	 *
 	 * @return bool
 	 */
 	public static function cmp_handles_consent_mode() {
-		if ( defined( 'CMPLZ_VERSION' ) || class_exists( 'COMPLIANZ' ) ) {
-			return true;
-		}
-		if ( defined( 'CLI_VERSION' ) || function_exists( 'cookieyes_accepted' ) || class_exists( 'Cookie_Law_Info' ) ) {
-			return true;
-		}
-		return false;
+		$detected = self::detect_cmp();
+		return in_array( $detected, array( 'complianz', 'cookieyes' ), true );
 	}
 
 	/**
-	 * Enqueue the consent update bridge when it will not conflict with a CMP.
+	 * Script attributes that keep a CMP from blocking the GTM loader.
+	 *
+	 * @param array $options Plugin options.
+	 * @return array
+	 */
+	public static function script_ignore_attributes( $options ) {
+		if ( empty( $options['consent_mode'] ) || 'on' !== $options['consent_mode'] ) {
+			return array();
+		}
+		if ( empty( $options['consent_cmp_ignore'] ) || 'on' !== $options['consent_cmp_ignore'] ) {
+			return array();
+		}
+
+		$platform = self::resolved_platform( $options );
+		$attrs    = array();
+
+		if ( in_array( $platform, array( 'onetrust', 'auto' ), true ) ) {
+			$attrs['data-ot-ignore'] = '';
+		}
+		if ( in_array( $platform, array( 'cookiebot', 'auto' ), true ) ) {
+			$attrs['data-cookieconsent'] = 'ignore';
+		}
+		if ( 'custom' === $platform ) {
+			$custom = isset( $options['consent_custom_attr'] ) ? MTM_Helpers::sanitize_cmp_data_attribute( $options['consent_custom_attr'] ) : '';
+			if ( '' !== $custom ) {
+				$attrs[ $custom ] = 'ignore';
+			}
+		}
+
+		return $attrs;
+	}
+
+	/**
+	 * Add CMP ignore attributes to GTM script tags.
+	 *
+	 * @param string $html    Snippet HTML.
+	 * @param array  $options Plugin options.
+	 * @return string
+	 */
+	public static function apply_script_ignore_attributes( $html, $options ) {
+		return MTM_Helpers::inject_script_attributes( $html, self::script_ignore_attributes( $options ) );
+	}
+
+	/**
+	 * Enqueue the consent update bridge.
 	 */
 	public static function enqueue_bridge() {
 		if ( ! MTM_Loader::should_track() ) {
@@ -107,11 +199,12 @@ class MTM_Consent {
 		if ( empty( $options['consent_mode'] ) || 'on' !== $options['consent_mode'] ) {
 			return;
 		}
-		if ( empty( $options['consent_bridge'] ) || 'on' !== $options['consent_bridge'] ) {
-			return;
-		}
-		if ( self::cmp_handles_consent_mode() ) {
-			return;
+
+		$platform     = self::resolved_platform( $options );
+		$send_updates = self::should_send_updates( $options );
+
+		if ( $send_updates && in_array( $platform, array( 'complianz', 'cookieyes' ), true ) ) {
+			$send_updates = false;
 		}
 
 		wp_enqueue_script(
@@ -125,7 +218,15 @@ class MTM_Consent {
 			'mtm-consent-bridge',
 			'mtmConsent',
 			array(
+				'platform'     => $platform,
+				'sendUpdates'  => $send_updates,
 				'wpConsentApi' => function_exists( 'wp_has_consent' ) || defined( 'WP_CONSENT_API_VERSION' ) || class_exists( 'WP_Consent_API' ),
+				'oneTrust'     => array(
+					'analytics'  => isset( $options['consent_ot_analytics'] ) ? MTM_Helpers::sanitize_cmp_category_id( $options['consent_ot_analytics'], 'C0002' ) : 'C0002',
+					'functional' => isset( $options['consent_ot_functional'] ) ? MTM_Helpers::sanitize_cmp_category_id( $options['consent_ot_functional'], 'C0003' ) : 'C0003',
+					'ads'        => isset( $options['consent_ot_ads'] ) ? MTM_Helpers::sanitize_cmp_category_id( $options['consent_ot_ads'], 'C0004' ) : 'C0004',
+				),
+				'customEvent'  => isset( $options['consent_custom_event'] ) ? MTM_Helpers::sanitize_cmp_event_name( $options['consent_custom_event'] ) : '',
 			)
 		);
 	}
@@ -148,6 +249,31 @@ class MTM_Consent {
 		}
 		if ( isset( $source['consent_bridge'] ) ) {
 			$target['consent_bridge'] = MTM_Helpers::sanitize_on_off( $source['consent_bridge'] );
+		}
+		if ( isset( $source['consent_cmp'] ) ) {
+			$target['consent_cmp'] = MTM_Helpers::sanitize_cmp_platform( $source['consent_cmp'] );
+		}
+		if ( isset( $source['consent_update_mode'] ) ) {
+			$target['consent_update_mode'] = MTM_Helpers::sanitize_consent_update_mode( $source['consent_update_mode'] );
+			$target['consent_bridge']      = ( 'send' === $target['consent_update_mode'] ) ? 'on' : 'off';
+		}
+		if ( isset( $source['consent_cmp_ignore'] ) ) {
+			$target['consent_cmp_ignore'] = MTM_Helpers::sanitize_on_off( $source['consent_cmp_ignore'] );
+		}
+		if ( isset( $source['consent_ot_analytics'] ) ) {
+			$target['consent_ot_analytics'] = MTM_Helpers::sanitize_cmp_category_id( $source['consent_ot_analytics'], 'C0002' );
+		}
+		if ( isset( $source['consent_ot_functional'] ) ) {
+			$target['consent_ot_functional'] = MTM_Helpers::sanitize_cmp_category_id( $source['consent_ot_functional'], 'C0003' );
+		}
+		if ( isset( $source['consent_ot_ads'] ) ) {
+			$target['consent_ot_ads'] = MTM_Helpers::sanitize_cmp_category_id( $source['consent_ot_ads'], 'C0004' );
+		}
+		if ( isset( $source['consent_custom_event'] ) ) {
+			$target['consent_custom_event'] = MTM_Helpers::sanitize_cmp_event_name( $source['consent_custom_event'] );
+		}
+		if ( isset( $source['consent_custom_attr'] ) ) {
+			$target['consent_custom_attr'] = MTM_Helpers::sanitize_cmp_data_attribute( $source['consent_custom_attr'] );
 		}
 	}
 }

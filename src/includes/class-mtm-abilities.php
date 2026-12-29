@@ -116,20 +116,22 @@ class MTM_Abilities {
 	public static function get_tracking_config() {
 		$options = MTM_Helpers::strip_secrets( MTM_Loader::get_options() );
 		return array(
-			'version'           => METRONET_TAG_MANAGER_VERISON,
-			'container_id'      => isset( $options['container_id'] ) ? $options['container_id'] : '',
-			'has_head_snippet'  => ! empty( $options['code_head'] ),
-			'has_body_snippet'  => ! empty( $options['code'] ),
-			'sgtm_domain'       => isset( $options['sgtm_domain'] ) ? $options['sgtm_domain'] : '',
-			'consent_mode'      => isset( $options['consent_mode'] ) ? $options['consent_mode'] : 'off',
-			'skip_staging'      => isset( $options['skip_staging'] ) ? $options['skip_staging'] : 'off',
-			'exclude_logged_in' => isset( $options['exclude_logged_in'] ) ? $options['exclude_logged_in'] : 'off',
-			'exclude_mobile'    => isset( $options['exclude_mobile'] ) ? $options['exclude_mobile'] : 'off',
-			'exclude_roles'     => isset( $options['exclude_roles'] ) && is_array( $options['exclude_roles'] ) ? $options['exclude_roles'] : array(),
-			'block_custom_html' => isset( $options['block_custom_html'] ) ? $options['block_custom_html'] : 'off',
-			'ai_enabled'        => isset( $options['ai_enabled'] ) ? $options['ai_enabled'] : 'off',
-			'ai_provider'       => isset( $options['ai_provider'] ) ? $options['ai_provider'] : '',
-			'ai_key_set'        => '' !== MTM_Loader::get_ai_api_key(),
+			'version'             => METRONET_TAG_MANAGER_VERISON,
+			'container_id'        => isset( $options['container_id'] ) ? $options['container_id'] : '',
+			'has_head_snippet'    => ! empty( $options['code_head'] ),
+			'has_body_snippet'    => ! empty( $options['code'] ),
+			'sgtm_domain'         => isset( $options['sgtm_domain'] ) ? $options['sgtm_domain'] : '',
+			'consent_mode'        => isset( $options['consent_mode'] ) ? $options['consent_mode'] : 'off',
+			'consent_cmp'         => isset( $options['consent_cmp'] ) ? $options['consent_cmp'] : 'auto',
+			'consent_update_mode' => isset( $options['consent_update_mode'] ) ? $options['consent_update_mode'] : 'send',
+			'skip_staging'        => isset( $options['skip_staging'] ) ? $options['skip_staging'] : 'off',
+			'exclude_logged_in'   => isset( $options['exclude_logged_in'] ) ? $options['exclude_logged_in'] : 'off',
+			'exclude_mobile'      => isset( $options['exclude_mobile'] ) ? $options['exclude_mobile'] : 'off',
+			'exclude_roles'       => isset( $options['exclude_roles'] ) && is_array( $options['exclude_roles'] ) ? $options['exclude_roles'] : array(),
+			'block_custom_html'   => isset( $options['block_custom_html'] ) ? $options['block_custom_html'] : 'off',
+			'ai_enabled'          => isset( $options['ai_enabled'] ) ? $options['ai_enabled'] : 'off',
+			'ai_provider'         => isset( $options['ai_provider'] ) ? $options['ai_provider'] : '',
+			'ai_key_set'          => '' !== MTM_Loader::get_ai_api_key(),
 		);
 	}
 

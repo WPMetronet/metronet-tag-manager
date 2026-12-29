@@ -613,6 +613,9 @@ class Metronet_Tag_Manager {
 			if ( $nonce ) {
 				$gtm_code = MTM_Helpers::inject_script_nonce( $gtm_code, $nonce );
 			}
+			if ( class_exists( 'MTM_Consent' ) ) {
+				$gtm_code = MTM_Consent::apply_script_ignore_attributes( $gtm_code, $this->admin_options );
+			}
 		}
 		echo $gtm_code; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Sanitized with sanitize_gtm_code().
 	} //end output_tag_manager
